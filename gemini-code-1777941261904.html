@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Adaptive Maze AI - Web Edition</title>
+    <style>
+        body { background: #121212; color: white; font-family: 'Consolas', monospace; display: flex; flex-direction: column; align-items: center; }
+        canvas { border: 2px solid #444; background: #000; margin-top: 20px; }
+        .stats { display: flex; gap: 20px; margin-top: 10px; font-size: 18px; color: #00d4ff; }
+    </style>
+</head>
+<body>
+    <h1>ADAPTIVE MAZE AI</h1>
+    <div class="stats">
+        <span>Time: <span id="time">0</span>s</span>
+        <span>Moves: <span id="moves">0</span></span>
+        <span>Skill: <span id="skill">0.50</span></span>
+    </div>
+    <canvas id="gameCanvas" width="600" height="600"></canvas>
+    <p>Use <b>W, A, S, D</b> to move</p>
+
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+// --- CONFIG ---
+const SIZE = 20; // 20x20 Grid
+const CELL = canvas.width / SIZE;
+let maze = [];
+let player = { x: 0, y: 0 };
+let enemy = { x: SIZE-1, y: SIZE-1 };
+let moves = 0;
+let startTime = Date.now();
+let skill = 0.5;
+
+// --- CELL CLASS ---
+class Cell {
+    constructor(x, y) {
+        this.x = x;
+        this.y = y;
+        this.visited = false;
+        this.walls = { N: true, S: true, E: true, W: true };
+    }
+}
+
+// --- MAZE GENERATION (DFS) ---
+function initMaze() {
+    maze = [];
+    for (let x = 0; x < SIZE; x++) {
+        maze[x] = [];
+        for (let y = 0; y < SIZE; y++) {
+            maze[x][y] = new Cell(x, y);
+        }
+    }
+
+    let stack = [maze[0][0]];
+    maze[0][0].visited = true;
+
+    while (stack.length > 0) {
+        let current = stack[stack.length - 1];
+        let neighbors = getUnvisitedNeighbors(current);
+
+        if (neighbors.length > 0) {
+            let { dir, next } = neighbors[Math.floor(Math.random() * neighbors.length)];
+            removeWalls(current, next, dir);
+            next.visited = true;
+            stack.push(next);
+        } else {
+            stack.pop();
+        }
+    }
+}
+
+function getUnvisitedNeighbors(c) {
+    let res = [];
+    let d = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0] };
+    for (let dir in d) {
+        let nx = c.x + d[dir][0], ny = c.y + d[dir][1];
+        if (nx >= 0 && nx < SIZE && ny >= 0 && ny < SIZE && !maze[nx][ny].visited) {
+            res.push({ dir, next: maze[nx][ny] });
+        }
+    }
+    return res;
+}
+
+function removeWalls(a, b, d) {
+    const opp = { N: "S", S: "N", E: "W", W: "E" };
+    a.walls[d] = false;
+    b.walls[opp[d]] = false;
+}
+
+// --- DRAWING ---
+function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    
+    // Draw Walls
+    ctx.strokeStyle = "white";
+    ctx.lineWidth = 2;
+    for (let x = 0; x < SIZE; x++) {
+        for (let y = 0; y < SIZE; y++) {
+            let c = maze[x][y];
+            let px = x * CELL, py = y * CELL;
+            if (c.walls.N) { ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + CELL, py); ctx.stroke(); }
+            if (c.walls.S) { ctx.beginPath(); ctx.moveTo(px, py + CELL); ctx.lineTo(px + CELL, py + CELL); ctx.stroke(); }
+            if (c.walls.E) { ctx.beginPath(); ctx.moveTo(px + CELL, py); ctx.lineTo(px + CELL, py + CELL); ctx.stroke(); }
+            if (c.walls.W) { ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px, py + CELL); ctx.stroke(); }
+        }
+    }
+
+    // Draw Goal
+    ctx.fillStyle = "#00ff00";
+    ctx.fillRect((SIZE-1)*CELL+4, (SIZE-1)*CELL+4, CELL-8, CELL-8);
+
+    // Draw Player
+    ctx.fillStyle = "#ff0000";
+    ctx.fillRect(player.x * CELL + 4, player.y * CELL + 4, CELL - 8, CELL - 8);
+
+    // Update Stats
+    document.getElementById("time").innerText = Math.floor((Date.now() - startTime) / 1000);
+    document.getElementById("moves").innerText = moves;
+}
+
+// --- INPUT ---
+window.addEventListener("keydown", (e) => {
+    let key = e.key.toLowerCase();
+    let cur = maze[player.x][player.y];
+    
+    if (key === "w" && !cur.walls.N) { player.y--; moves++; }
+    if (key === "s" && !cur.walls.S) { player.y++; moves++; }
+    if (key === "a" && !cur.walls.W) { player.x--; moves++; }
+    if (key === "d" && !cur.walls.E) { player.x++; moves++; }
+
+    if (player.x === SIZE - 1 && player.y === SIZE - 1) {
+        alert("You Won! Generating new maze...");
+        player = { x: 0, y: 0 };
+        moves = 0;
+        startTime = Date.now();
+        initMaze();
+    }
+    draw();
+});
+
+// Start Game
+initMaze();
+draw();
+</script>
+</body>
+</html>
